@@ -229,7 +229,8 @@ export default function PaySchoolFees() {
         {/* View transactions link */}
         <div className="text-center">
           <a
-            href={`/students/${student?.personal?.student_code}/transactions`}
+          // /students/${student.personal.index_number}/transactions
+            href={`/students/${student?.personal?.index_number}/transactions`}
             className="inline-flex items-center gap-1.5 text-sm text-primary font-semibold hover:underline"
           >
             View full transaction history

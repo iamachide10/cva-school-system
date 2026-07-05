@@ -6,7 +6,6 @@ export const classCreate=async (req,res)=>{
         console.log(req.body);
         
         const newClass=await createClass(className,  classNumber)
-        console.log(newClass);
         return res.json({newClass , message:"class created successfully"}).status(200)
     }catch(e){
         console.log(e);

@@ -17,11 +17,12 @@ import EmailVerification from "./Pages/authPages/verificationPage";
 import ForgotPassword from "./Pages/authPages/requestRestPasswordPage";
 import ResetPassword from "./Pages/authPages/changePasswordPage";
 import SessionDetails from "./Pages/sessionPages/SessionDetails";
-import HeadmistressDashboard from "./Pages/Dasboards/headDashboard";
+import HeadDashboard from "./Pages/Dasboards/headDashBoard/headDashboard";
 import PaySchoolFees from "./Pages/classes/PaySchoolfees";
 import StudentTransactionsPage from "./Pages/classes/studentsTrasactionsPage";
 import RecordScoresPage from "./Pages/classes/RecordScoresPage";
 import { ThemeProvider } from "./context/ThemeContext";
+import GenerateReportCards from "./Pages/Dasboards/headDashBoard/GenerateReportCards";
 
 export default function App() {
   const [onLog, setOnLog] = useState(false);
@@ -51,8 +52,9 @@ export default function App() {
           <Route path="/classes/add_student/:class_id/:class_name" element={<AddStudent />} />
           <Route path="/add_class" element={<CreateClass />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/generate-report-cards" element={<GenerateReportCards />} />
           <Route path="/classes" element={<Classes />} />
-          <Route path="/head-dashboard" element={<HeadmistressDashboard />} />
+          <Route path="/head-dashboard" element={<HeadDashboard />} />
           <Route path="/signin" element={<LoginForm />} />
           <Route path="/accountant-dashboard" element={<AccountDashboard />} />
         </Routes>

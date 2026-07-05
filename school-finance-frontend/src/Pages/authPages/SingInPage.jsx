@@ -51,6 +51,8 @@ export default function LoginForm() {
         credentials: "include",
         body: JSON.stringify({ data: { email, password } }),
       });
+      console.log("Test res",res);
+      
       const result = await res.json();
 
       if (!res.ok) {

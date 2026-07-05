@@ -12,6 +12,8 @@ import cookieParser from "cookie-parser";
 import PaymentRoute from "./routes/paymentRoutes.js"
 import dotenv from "dotenv"
 import scoresRoute from "./routes/scoresRoute.js"
+import reportCardRoutes from "./routes/reportCardRoutes.js";
+import gradesRoutes from "./routes/gradesRoutes.js"
 
 dotenv.config()
 
@@ -40,6 +42,8 @@ app.use("/api/payment" , PaymentRoute)
 app.use("/admin/dashboard", adminDashboardRoutes);
 app.post("/api/refresh_token", refreshTokenController)
 app.use("/api/scores", scoresRoute)
+app.use("/api/reports", reportCardRoutes);
+app.use("/api/grades", gradesRoutes);
 
 
 

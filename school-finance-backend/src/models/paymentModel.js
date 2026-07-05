@@ -23,8 +23,7 @@ export async function getPaymentsByStudent(student_id) {
        WHERE student_id = $1
        ORDER BY payment_date DESC`,
       [student_id]
-    );
-    
+    ); 
     return res.rows;
   }catch(e){
     console.log(e);

@@ -18,7 +18,7 @@ export const registerUser = async (req, res) => {
     }
     const { token, expressAt } = generateVerificationToken();
     const newUser = await createUser(password,email,role,name,expressAt,token);
-    await sendEmail(email,"Verify your School System account","Please verify your email address",name,token,"verifyEmail");
+    // await sendEmail(email,"Verify your School System account","Please verify your email address",name,token,"verifyEmail");
 
     if (newUser.role === "teacher") {await updateTeacherStatus(selectedClassId, newUser.name, newUser.id);}
 

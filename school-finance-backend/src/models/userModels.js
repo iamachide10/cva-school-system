@@ -9,8 +9,8 @@ export const createUser= async(password,email,role,name,verify_expiry,verificati
         const hashedPassword= await bcrypt.hash(password , salt)
 
         const result = await pool.query(
-            `INSERT INTO users (name,email,password,role ,verify_expiry,verification_token)
-            VALUES($1 ,$2 ,$3 ,$4,$5,$6)  RETURNING * 
+            `INSERT INTO users (name,email,password,role ,verify_expiry,verification_token,verified)
+            VALUES($1 ,$2 ,$3 ,$4,$5,$6,true)  RETURNING * 
             ` ,[name,email ,hashedPassword, role ,verify_expiry,verification_token ])
             return result.rows[0]
         }catch(e){

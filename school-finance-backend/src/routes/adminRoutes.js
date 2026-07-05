@@ -1,8 +1,9 @@
 import express from "express";
-import { getDashboardSummary } from "../controllers/adminController.js";
+import { getDashboardStats } from "../controllers/adminController.js";
 
 const router = express.Router();
 
-router.get("/summary", getDashboardSummary);
+// GET /admin/dashboard/stats
+router.get("/stats", getDashboardStats);
 
 export default router;
