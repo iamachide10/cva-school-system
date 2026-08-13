@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
 import { api } from "../api/client"
 import {
-    PageHeader, Spinner, EmptyState, Modal, Field, inputClass,
-    Button, Badge, useToast,
+    PageHeader, Spinner, EmptyState, Modal, Field,
+    Button, Badge, useToast, SearchSelect,
 } from "../components/ui"
-import { Repeat, Plus, RotateCcw, AlertTriangle } from "lucide-react"
+import { Repeat, Plus, RotateCcw, AlertTriangle, Search } from "lucide-react"
 
 const TABS = [
     { key: "active", label: "Active" },
@@ -15,6 +15,7 @@ const TABS = [
 
 export default function Circulation() {
     const [tab, setTab] = useState("active")
+    const [search, setSearch] = useState("")
     const [loans, setLoans] = useState([])
     const [loading, setLoading] = useState(true)
     const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -76,6 +77,14 @@ export default function Circulation() {
         }
     }
 
+    const q = search.trim().toLowerCase()
+    const visibleLoans = q
+        ? loans.filter((l) =>
+              [l.book_title, l.book_author, l.patron_name, l.patron_email]
+                  .some((f) => f && f.toLowerCase().includes(q))
+          )
+        : loans
+
     function dueLabel(loan) {
         if (loan.status === "returned")
             return <span className="text-text-muted">Returned {new Date(loan.return_date).toLocaleDateString()}</span>
@@ -103,28 +112,45 @@ export default function Circulation() {
                 }
             />
 
-            {/* Tabs */}
-            <div className="mb-4 flex gap-1 rounded-2xl border border-border bg-card p-1 shadow-card w-fit">
-                {TABS.map((t) => (
-                    <button
-                        key={t.key}
-                        onClick={() => setTab(t.key)}
-                        className={`rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
-                            tab === t.key ? "bg-primary text-white" : "text-text-secondary hover:bg-background"
-                        }`}
-                    >
-                        {t.label}
-                    </button>
-                ))}
+            {/* Tabs + search */}
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+                <div className="flex gap-1 rounded-2xl border border-border bg-card p-1 shadow-card w-fit">
+                    {TABS.map((t) => (
+                        <button
+                            key={t.key}
+                            onClick={() => setTab(t.key)}
+                            className={`rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
+                                tab === t.key ? "bg-primary text-white" : "text-text-secondary hover:bg-background"
+                            }`}
+                        >
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
+                <div className="relative min-w-56 flex-1 sm:max-w-xs">
+                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
+                    <input
+                        className="w-full rounded-2xl border border-border bg-input py-2.5 pl-10 pr-3.5 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+                        placeholder="Search by book, patron or email…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </div>
             </div>
 
             {loading ? (
                 <Spinner />
-            ) : loans.length === 0 ? (
+            ) : visibleLoans.length === 0 ? (
                 <EmptyState
                     icon={Repeat}
-                    title={`No ${tab === "all" ? "" : tab + " "}loans`}
-                    subtitle={tab === "overdue" ? "Great — nothing is overdue." : "Process a checkout to get started."}
+                    title={q ? "No loans match your search" : `No ${tab === "all" ? "" : tab + " "}loans`}
+                    subtitle={
+                        q
+                            ? "Try a different name, email or book title."
+                            : tab === "overdue"
+                              ? "Great — nothing is overdue."
+                              : "Process a checkout to get started."
+                    }
                 />
             ) : (
                 <div className="overflow-x-auto rounded-3xl border border-border bg-card shadow-card">
@@ -141,7 +167,7 @@ export default function Circulation() {
                             </tr>
                         </thead>
                         <tbody>
-                            {loans.map((l) => (
+                            {visibleLoans.map((l) => (
                                 <tr
                                     key={l.id}
                                     className={`border-b border-border last:border-0 hover:bg-background/60 ${
@@ -203,24 +229,30 @@ export default function Circulation() {
                 <Modal title="New checkout" onClose={() => setCheckoutOpen(false)}>
                     <form onSubmit={submitCheckout}>
                         <Field label="Book *">
-                            <select className={inputClass} required value={bookId} onChange={(e) => setBookId(e.target.value)}>
-                                <option value="" disabled>Select a book…</option>
-                                {books.map((b) => (
-                                    <option key={b.id} value={b.id} disabled={b.available_copies === 0}>
-                                        {b.title} — {b.author} ({b.available_copies} available)
-                                    </option>
-                                ))}
-                            </select>
+                            <SearchSelect
+                                placeholder="Search books by title or author…"
+                                value={bookId}
+                                onChange={setBookId}
+                                options={books.map((b) => ({
+                                    value: b.id,
+                                    label: b.title,
+                                    sublabel: `${b.author} · ${b.available_copies} available`,
+                                    disabled: b.available_copies === 0,
+                                }))}
+                            />
                         </Field>
                         <Field label="Patron *">
-                            <select className={inputClass} required value={patronId} onChange={(e) => setPatronId(e.target.value)}>
-                                <option value="" disabled>Select a patron…</option>
-                                {patrons.map((p) => (
-                                    <option key={p.id} value={p.id} disabled={p.status !== "Active"}>
-                                        {p.name} ({p.patron_type}){p.status !== "Active" ? ` — ${p.status}` : ""}
-                                    </option>
-                                ))}
-                            </select>
+                            <SearchSelect
+                                placeholder="Search patrons by name or email…"
+                                value={patronId}
+                                onChange={setPatronId}
+                                options={patrons.map((p) => ({
+                                    value: p.id,
+                                    label: p.name,
+                                    sublabel: `${p.email} · ${p.patron_type}${p.status !== "Active" ? ` — ${p.status}` : ""}`,
+                                    disabled: p.status !== "Active",
+                                }))}
+                            />
                         </Field>
                         <p className="mb-4 text-xs text-text-muted">Loan period: 14 days from today.</p>
                         <div className="flex justify-end gap-2">

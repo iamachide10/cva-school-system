@@ -6,7 +6,7 @@ import {
 } from "../components/ui"
 import { BookOpen, Plus, Pencil, Trash2, Search } from "lucide-react"
 
-const emptyForm = { title: "", author: "", isbn: "", subject: "", published_year: "", total_copies: 1 }
+const emptyForm = { title: "", author: "", isbn: "", subject: "", published_year: "", total_copies: 1, format: "Physical", shelf_location: "" }
 
 export default function Catalog() {
     const [books, setBooks] = useState([])
@@ -53,6 +53,8 @@ export default function Catalog() {
             subject: book.subject || "",
             published_year: book.published_year ?? "",
             total_copies: book.total_copies,
+            format: book.format || "Physical",
+            shelf_location: book.shelf_location || "",
         })
         setEditing(book)
     }
@@ -137,6 +139,8 @@ export default function Catalog() {
                                 <th className="px-5 py-3.5">Author</th>
                                 <th className="px-5 py-3.5">ISBN</th>
                                 <th className="px-5 py-3.5">Subject</th>
+                                <th className="px-5 py-3.5">Format</th>
+                                <th className="px-5 py-3.5">Location</th>
                                 <th className="px-5 py-3.5">Year</th>
                                 <th className="px-5 py-3.5">Copies</th>
                                 <th className="px-5 py-3.5">Availability</th>
@@ -150,6 +154,14 @@ export default function Catalog() {
                                     <td className="px-5 py-3 text-text-secondary">{b.author}</td>
                                     <td className="px-5 py-3 text-text-muted">{b.isbn || "—"}</td>
                                     <td className="px-5 py-3">{b.subject ? <Badge color="blue">{b.subject}</Badge> : "—"}</td>
+                                    <td className="px-5 py-3">
+                                        <Badge color={b.format === "Electronic" ? "yellow" : "gray"}>
+                                            {b.format === "Electronic" ? "E-Book" : "Hard copy"}
+                                        </Badge>
+                                    </td>
+                                    <td className="px-5 py-3 text-text-secondary whitespace-nowrap">
+                                        {b.format === "Electronic" ? "Online" : b.shelf_location || "—"}
+                                    </td>
                                     <td className="px-5 py-3 text-text-secondary">{b.published_year ?? "—"}</td>
                                     <td className="px-5 py-3 text-text-secondary">{b.total_copies}</td>
                                     <td className="px-5 py-3">
@@ -214,7 +226,31 @@ export default function Catalog() {
                                 <input className={inputClass} type="number" min="0" required value={form.total_copies}
                                     onChange={(e) => setForm({ ...form, total_copies: e.target.value })} />
                             </Field>
+                            <Field label="Format *">
+                                <select className={inputClass} value={form.format}
+                                    onChange={(e) => setForm({ ...form, format: e.target.value })}>
+                                    <option value="Physical">Hard copy</option>
+                                    <option value="Electronic">Electronic (E-Book)</option>
+                                </select>
+                            </Field>
+                            {form.format === "Physical" && (
+                                <Field label="Shelf location">
+                                    <input className={inputClass} value={form.shelf_location} list="shelf-locations"
+                                        placeholder="e.g. Aisle 1 · Shelf A"
+                                        onChange={(e) => setForm({ ...form, shelf_location: e.target.value })} />
+                                    <datalist id="shelf-locations">
+                                        {["Aisle 1 · Shelf A", "Aisle 1 · Shelf B", "Aisle 2 · Shelf A", "Aisle 3 · Shelf A",
+                                          "Aisle 4 · Shelf A", "Aisle 5 · Shelf A", "Aisle 6 · Shelf A", "Aisle 6 · Shelf B"]
+                                            .map((loc) => <option key={loc} value={loc} />)}
+                                    </datalist>
+                                </Field>
+                            )}
                         </div>
+                        {form.format === "Physical" && (
+                            <p className="mb-3 -mt-1 text-xs text-text-muted">
+                                Sections: Aisle 1 Fiction · Aisle 2 Children · Aisle 3 Science · Aisle 4 Technology · Aisle 5 History · Aisle 6 Philosophy &amp; Psychology
+                            </p>
+                        )}
                         <div className="mt-2 flex justify-end gap-2">
                             <Button type="button" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
                             <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>

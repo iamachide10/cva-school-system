@@ -4,6 +4,7 @@ const LOAN_PERIOD_DAYS = parseInt(process.env.LOAN_PERIOD_DAYS || "14", 10)
 
 const LOAN_SELECT = `
     SELECT l.*, b.title AS book_title, b.author AS book_author,
+           b.format AS format, b.shelf_location AS shelf_location,
            p.name AS patron_name, p.email AS patron_email,
            (l.status = 'active' AND l.due_date < now()) AS is_overdue
     FROM loans l
@@ -20,6 +21,15 @@ export async function getAllLoans({ status }) {
     const { rows } = await pool.query(
         `${LOAN_SELECT} ${where} ORDER BY l.checkout_date DESC`
     )
+    return rows
+}
+
+export async function getLoansForPatron(patron_id) {
+    const { rows } = await pool.query(
+        `${LOAN_SELECT} WHERE l.patron_id = $1 ORDER BY l.checkout_date DESC`,
+        [patron_id]
+    )
+    
     return rows
 }
 

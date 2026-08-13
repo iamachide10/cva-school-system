@@ -7,6 +7,9 @@ export async function listBooks(req, res, next) {
             search: req.query.search,
             subject: req.query.subject,
         })
+
+        console.log(books);
+        
         res.json(books)
     } catch (error) {
         next(error)

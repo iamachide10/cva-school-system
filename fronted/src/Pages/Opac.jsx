@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react"
 import { api } from "../api/client"
 import {
     PageHeader, Spinner, EmptyState, Modal, Field, inputClass,
-    Button, Badge, useToast,
+    Button, Badge, useToast, SearchSelect,
 } from "../components/ui"
-import { Search, BookOpen, BookMarked } from "lucide-react"
+import { Search, BookOpen, BookMarked, MapPin, Monitor } from "lucide-react"
+import { useAuth } from "../context/AuthContext"
 
 const COVER_COLORS = [
     "from-green-500 to-emerald-700", "from-teal-500 to-cyan-700",
@@ -13,6 +14,8 @@ const COVER_COLORS = [
 ]
 
 export default function Opac() {
+    const { user } = useAuth()
+    const isLibrarian = user?.role === "librarian"
     const [books, setBooks] = useState([])
     const [subjects, setSubjects] = useState([])
     const [patrons, setPatrons] = useState([])
@@ -47,7 +50,8 @@ export default function Opac() {
     async function openRequest(book) {
         setRequesting(book)
         setPatronId("")
-        if (patrons.length === 0) {
+        // Patrons always borrow as themselves — only staff pick a patron
+        if (isLibrarian && patrons.length === 0) {
             try {
                 setPatrons(await api.get("/api/patrons"))
             } catch (e) {
@@ -62,7 +66,7 @@ export default function Opac() {
         try {
             const loan = await api.post("/api/loans", {
                 book_id: requesting.id,
-                patron_id: Number(patronId),
+                ...(isLibrarian ? { patron_id: Number(patronId) } : {}),
             })
             toast(`"${loan.book_title}" checked out — due ${new Date(loan.due_date).toLocaleDateString()}`)
             setRequesting(null)
@@ -134,10 +138,26 @@ export default function Opac() {
                                     </Badge>
                                 </div>
                                 <p className="text-xs text-text-muted">{b.author}{b.published_year ? ` · ${b.published_year}` : ""}</p>
-                                <div className="mt-2 flex items-center gap-2">
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
                                     {b.subject && <Badge color="blue">{b.subject}</Badge>}
-                                    <span className="text-xs text-text-muted">{b.available_copies} of {b.total_copies} on shelf</span>
+                                    {b.format === "Electronic" && <Badge color="yellow">E-Book</Badge>}
+                                    <span className="text-xs text-text-muted">
+                                        {b.available_copies} of {b.total_copies} {b.format === "Electronic" ? "licences free" : "on shelf"}
+                                    </span>
                                 </div>
+                                <p className="mt-2 flex items-center gap-1.5 text-xs text-text-secondary">
+                                    {b.format === "Electronic" ? (
+                                        <>
+                                            <Monitor size={13} className="shrink-0 text-text-muted" />
+                                            Available online
+                                        </>
+                                    ) : (
+                                        <>
+                                            <MapPin size={13} className="shrink-0 text-text-muted" />
+                                            {b.shelf_location || "Ask at the front desk"}
+                                        </>
+                                    )}
+                                </p>
                                 <div className="mt-auto pt-4">
                                     <Button
                                         className="w-full"
@@ -158,28 +178,32 @@ export default function Opac() {
             {requesting && (
                 <Modal title={`Check out "${requesting.title}"`} onClose={() => setRequesting(null)}>
                     <form onSubmit={submitRequest}>
-                        <Field label="Borrowing patron *">
-                            <select
-                                className={inputClass}
-                                required
-                                value={patronId}
-                                onChange={(e) => setPatronId(e.target.value)}
-                            >
-                                <option value="" disabled>Select a patron…</option>
-                                {patrons.map((p) => (
-                                    <option key={p.id} value={p.id} disabled={p.status !== "Active"}>
-                                        {p.name} ({p.patron_type}){p.status !== "Active" ? ` — ${p.status}` : ""}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
+                        {isLibrarian ? (
+                            <Field label="Borrowing patron *">
+                                <SearchSelect
+                                    placeholder="Search patrons by name or email…"
+                                    value={patronId}
+                                    onChange={setPatronId}
+                                    options={patrons.map((p) => ({
+                                        value: p.id,
+                                        label: p.name,
+                                        sublabel: `${p.email} · ${p.patron_type}${p.status !== "Active" ? ` — ${p.status}` : ""}`,
+                                        disabled: p.status !== "Active",
+                                    }))}
+                                />
+                            </Field>
+                        ) : (
+                            <p className="mb-2 text-sm text-text-secondary">
+                                This book will be checked out to <span className="font-semibold text-text">{user?.name}</span>.
+                            </p>
+                        )}
                         <p className="mb-4 text-xs text-text-muted">
                             Loan period is 14 days. Availability updates across the system immediately.
                         </p>
                         <div className="flex justify-end gap-2">
                             <Button type="button" variant="secondary" onClick={() => setRequesting(null)}>Cancel</Button>
-                            <Button type="submit" disabled={submitting || !patronId}>
-                                {submitting ? "Processing…" : "Confirm checkout"}
+                            <Button type="submit" disabled={submitting || (isLibrarian && !patronId)}>
+                                {submitting ? "Processing…" : isLibrarian ? "Confirm checkout" : "Borrow this book"}
                             </Button>
                         </div>
                     </form>

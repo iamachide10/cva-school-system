@@ -5,7 +5,7 @@ const { Pool } = pg;
 
 dotenv.config()
 
-const isLocal = process.env.FRONTEND_URL === "http://localhost:5174"
+const isLocal = process.env.FRONTEND_URL === "http://localhost:5173"
 
 const credentials = {
     user:     process.env.DB_USER,

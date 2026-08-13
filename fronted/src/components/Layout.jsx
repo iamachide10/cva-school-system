@@ -1,11 +1,12 @@
-import { NavLink, Outlet } from "react-router-dom"
+import { NavLink, Outlet, useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react"
 import {
     LayoutDashboard, BookOpen, Search, Repeat, Users,
-    Library, Moon, Sun, Menu, X,
+    Library, Moon, Sun, Menu, X, LogOut, BookMarked,
 } from "lucide-react"
+import { useAuth } from "../context/AuthContext"
 
-const navItems = [
+const librarianNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
     { to: "/catalog", label: "Catalog", icon: BookOpen },
     { to: "/opac", label: "OPAC", icon: Search },
@@ -13,7 +14,14 @@ const navItems = [
     { to: "/patrons", label: "Patrons", icon: Users },
 ]
 
+const patronNav = [
+    { to: "/opac", label: "Browse Books", icon: Search },
+    { to: "/my-loans", label: "My Loans", icon: BookMarked },
+]
+
 export default function Layout() {
+    const { user, logout } = useAuth()
+    const navigate = useNavigate()
     const [dark, setDark] = useState(() => localStorage.getItem("theme") === "dark")
     const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -21,6 +29,13 @@ export default function Layout() {
         document.documentElement.classList.toggle("dark", dark)
         localStorage.setItem("theme", dark ? "dark" : "light")
     }, [dark])
+
+    const navItems = user?.role === "librarian" ? librarianNav : patronNav
+
+    function handleLogout() {
+        logout()
+        navigate("/login", { replace: true })
+    }
 
     const links = (
         <nav className="flex flex-col gap-1">
@@ -45,6 +60,20 @@ export default function Layout() {
         </nav>
     )
 
+    const userBlock = (
+        <div className="rounded-2xl border border-border bg-background px-4 py-3">
+            <p className="truncate text-sm font-semibold">{user?.name}</p>
+            <p className="text-xs capitalize text-text-muted">{user?.role === "librarian" ? "Librarian · Staff" : "Patron"}</p>
+            <button
+                onClick={handleLogout}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface hover:text-text"
+            >
+                <LogOut size={13} />
+                Sign out
+            </button>
+        </div>
+    )
+
     return (
         <div className="min-h-screen bg-background text-text">
             {/* Sidebar (desktop) */}
@@ -59,7 +88,7 @@ export default function Layout() {
                     </div>
                 </div>
                 {links}
-                <div className="mt-auto">
+                <div className="mt-auto space-y-2">
                     <button
                         onClick={() => setDark(!dark)}
                         className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-background hover:text-text"
@@ -67,6 +96,7 @@ export default function Layout() {
                         {dark ? <Sun size={18} /> : <Moon size={18} />}
                         {dark ? "Light mode" : "Dark mode"}
                     </button>
+                    {userBlock}
                 </div>
             </aside>
 
@@ -88,7 +118,10 @@ export default function Layout() {
                 </div>
             </header>
             {mobileOpen && (
-                <div className="border-b border-border bg-surface p-3 md:hidden animate-slideDown">{links}</div>
+                <div className="space-y-3 border-b border-border bg-surface p-3 md:hidden animate-slideDown">
+                    {links}
+                    {userBlock}
+                </div>
             )}
 
             {/* Main content */}

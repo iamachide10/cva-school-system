@@ -1,4 +1,8 @@
+import bcrypt from "bcryptjs"
 import pool from "../config/db.js"
+
+// Never expose password_hash outside the auth layer
+const PATRON_COLS = "id, name, email, phone, patron_type, status, join_date, role"
 
 export async function getAllPatrons({ search }) {
     const values = []
@@ -9,7 +13,7 @@ export async function getAllPatrons({ search }) {
         values.push(search)
     }
     const { rows } = await pool.query(
-        `SELECT p.*,
+        `SELECT p.id, p.name, p.email, p.phone, p.patron_type, p.status, p.join_date, p.role,
                 COUNT(l.id) FILTER (WHERE l.status = 'active')::int AS active_loans
          FROM patrons p
          LEFT JOIN loans l ON l.patron_id = p.id
@@ -22,7 +26,10 @@ export async function getAllPatrons({ search }) {
 }
 
 export async function getPatronById(id) {
-    const { rows } = await pool.query("SELECT * FROM patrons WHERE id = $1", [id])
+    const { rows } = await pool.query(
+        `SELECT ${PATRON_COLS} FROM patrons WHERE id = $1`,
+        [id]
+    )
     return rows[0]
 }
 
@@ -39,11 +46,14 @@ export async function getPatronLoans(id) {
     return rows
 }
 
-export async function createPatron({ name, email, phone, patron_type, status, join_date }) {
+export async function createPatron({ name, email, phone, patron_type, status, join_date, password }) {
+    // Librarian-created patrons get the default demo password unless one is provided
+    const password_hash = await bcrypt.hash(password || "patron123", 10)
     const { rows } = await pool.query(
-        `INSERT INTO patrons (name, email, phone, patron_type, status, join_date)
-         VALUES ($1,$2,$3,$4,$5, COALESCE($6, CURRENT_DATE)) RETURNING *`,
-        [name, email, phone || null, patron_type || "Adult", status || "Active", join_date || null]
+        `INSERT INTO patrons (name, email, phone, patron_type, status, join_date, role, password_hash)
+         VALUES ($1,$2,$3,$4,$5, COALESCE($6, CURRENT_DATE), 'patron', $7)
+         RETURNING ${PATRON_COLS}`,
+        [name, email, phone || null, patron_type || "Adult", status || "Active", join_date || null, password_hash]
     )
     return rows[0]
 }
@@ -56,13 +66,16 @@ export async function updatePatron(id, { name, email, phone, patron_type, status
             phone = COALESCE($4, phone),
             patron_type = COALESCE($5, patron_type),
             status = COALESCE($6, status)
-         WHERE id = $1 RETURNING *`,
+         WHERE id = $1 RETURNING ${PATRON_COLS}`,
         [id, name, email, phone, patron_type, status]
     )
     return rows[0]
 }
 
 export async function deletePatron(id) {
-    const { rows } = await pool.query("DELETE FROM patrons WHERE id = $1 RETURNING *", [id])
+    const { rows } = await pool.query(
+        `DELETE FROM patrons WHERE id = $1 RETURNING ${PATRON_COLS}`,
+        [id]
+    )
     return rows[0]
 }
