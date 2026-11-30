@@ -1,12 +1,16 @@
-import dotenv from "dotenv"
-import app from "./src/main.js"
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import { testRoutes } from "./src/routes/testRoute.js";
 
+const app = express();
+const PORT = process.env.PORT || 5000;
 
-dotenv.config()
+app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:5173" }));
+app.use(express.json());
 
-const PORT =process.env.PORT;
+app.use("/api/test", testRoutes);
 
-
-app.listen(PORT , ()=>{
-    console.log("Server running on PORT ", PORT)
-})
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
