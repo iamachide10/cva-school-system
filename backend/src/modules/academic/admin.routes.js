@@ -1,0 +1,125 @@
+import { Router } from "express";
+import { pool } from "../../config/database.js";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+
+export const adminRoutes = Router();
+adminRoutes.use(authenticate, authorize("admin"));
+
+const rows = async (sql, values) => (await pool.query(sql, values)).rows;
+
+adminRoutes.get("/setup", async (req, res) => {
+  res.json({
+    years: await rows("SELECT id, name, status FROM academic_years ORDER BY start_date DESC"),
+    terms: await rows(`SELECT t.id, t.name, t.status FROM academic_terms t
+      JOIN academic_years y ON y.id = t.academic_year_id
+      WHERE y.status = 'active' ORDER BY t.term_number`),
+    classes: await rows("SELECT id, name FROM classes ORDER BY school_level DESC, name"),
+    subjects: await rows("SELECT id, name FROM subjects ORDER BY name"),
+    classSubjects: await rows("SELECT class_id, subject_id FROM class_subjects"),
+  });
+});
+
+adminRoutes.post("/years", async (req, res) => {
+  const { name, startDate, endDate } = req.body;
+  await pool.query(
+    `WITH old AS (UPDATE academic_years SET status = 'completed' WHERE status = 'active'),
+     y AS (INSERT INTO academic_years (name, start_date, end_date, status)
+           VALUES ($1, $2, $3, 'active') RETURNING id)
+     INSERT INTO academic_terms (academic_year_id, name, term_number)
+     SELECT y.id, 'Term ' || n, n FROM y, generate_series(1, 3) n`,
+    [name, startDate, endDate]
+  );
+  res.status(201).json({});
+});
+
+adminRoutes.patch("/terms/:id/open", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE academic_terms SET status = 'closed', closed_by = $1, closed_at = NOW() WHERE status = 'open'",
+      [req.user.id]
+    );
+    await client.query(
+      "UPDATE academic_terms SET status = 'open', opened_by = $1, opened_at = NOW() WHERE id = $2",
+      [req.user.id, req.params.id]
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  res.json({});
+});
+
+adminRoutes.post("/subjects", async (req, res) => {
+  await pool.query("INSERT INTO subjects (name) VALUES ($1)", [req.body.name?.trim() || null]);
+  res.status(201).json({});
+});
+
+adminRoutes.post("/class-subjects", async (req, res) => {
+  const { level, subjectIds = [] } = req.body;
+  if (!subjectIds.length) {
+    return res.status(400).json({ message: "Tick at least one subject" });
+  }
+  const found = await rows("SELECT 1 FROM classes WHERE school_level = $1 LIMIT 1", [level]);
+  if (!found.length) {
+    return res.status(400).json({ message: "No classes for this level" });
+  }
+  await pool.query(
+    `INSERT INTO class_subjects (class_id, subject_id)
+     SELECT c.id, s.id FROM classes c CROSS JOIN subjects s
+     WHERE c.school_level = $1 AND s.id = ANY($2::bigint[])
+     ON CONFLICT (class_id, subject_id) DO NOTHING`,
+    [level, subjectIds]
+  );
+  res.status(201).json({});
+});
+
+adminRoutes.get("/students", async (req, res) => {
+  res.json(await rows(
+    `SELECT s.id, s.full_name, s.gender FROM students s
+     JOIN student_enrollments e ON e.student_id = s.id
+     JOIN academic_years y ON y.id = e.academic_year_id AND y.status = 'active'
+     WHERE e.class_id = $1 AND s.status = 'active' ORDER BY s.gender DESC, s.full_name`,
+    [req.query.classId]
+  ));
+});
+
+adminRoutes.post("/students", async (req, res) => {
+  const { names = "", gender, classId } = req.body;
+  const list = names.split("\n").map((n) => n.trim()).filter(Boolean);
+  const result = await pool.query(
+    `WITH y AS (SELECT id FROM academic_years WHERE status = 'active'),
+     s AS (INSERT INTO students (full_name, gender)
+           SELECT n, $2 FROM unnest($1::text[]) n, y RETURNING id)
+     INSERT INTO student_enrollments (student_id, class_id, academic_year_id)
+     SELECT s.id, $3, y.id FROM s, y`,
+    [list, gender, classId]
+  );
+  if (!result.rowCount) return res.status(400).json({ message: "Add names, and create an academic year first" });
+  res.status(201).json({});
+});
+
+
+adminRoutes.get("/removals", async (req, res) => {
+  res.json(await rows(
+    `SELECT r.id, s.full_name, u.full_name AS teacher FROM removal_requests r
+     JOIN students s ON s.id = r.student_id JOIN users u ON u.id = r.requested_by
+     WHERE r.status = 'pending' ORDER BY r.created_at`
+  ));
+});
+
+adminRoutes.patch("/removals/:id", async (req, res) => {
+  const status = req.body.status === "approved" ? "approved" : "rejected";
+  await pool.query(
+    `WITH r AS (UPDATE removal_requests SET status = $1, reviewed_by = $2
+       WHERE id = $3 AND status = 'pending' RETURNING student_id)
+     UPDATE students SET status = 'inactive' WHERE $1 = 'approved' AND id IN (SELECT student_id FROM r)`,
+    [status, req.user.id, req.params.id]
+  );
+  res.json({});
+});
