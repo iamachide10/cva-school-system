@@ -1,5 +1,5 @@
 {
-  "name": "library-backend",
+  "name": "cva-school-system-backend",
   "version": "1.0.0",
   "main": "server.js",
   "type": "module",
@@ -12,7 +12,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "Meridian Library ILS backend",
+  "description": "Backend API for the CVA School Management System, handling student records, marks, teacher assignments, attendance, and school administration.",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
