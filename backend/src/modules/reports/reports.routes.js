@@ -61,7 +61,9 @@ reportRoutes.post("/jobs", async (req, res) => {
 });
 
 async function build(job, list) {
-  const browser = await puppeteer.launch();
+  const browser = await puppeteer.launch({
+            args: ["--no-sandbox", "--disable-dev-shm-usage"],
+            });
   try {
     const page = await browser.newPage();
     const merged = await PDFDocument.create();

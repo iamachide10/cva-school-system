@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState } from "react"; 
+import { Sun, Moon } from "lucide-react";
 
 export function applySavedTheme() {
   const system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -18,7 +19,7 @@ export default function ThemeToggle() {
   return (
     <button onClick={toggle} aria-label="Switch theme"
       className="w-10 h-10 rounded-full border border-border hover:border-primary">
-      {theme === "dark" ? "☀️" : "🌙"}
+      {theme === "dark" ? <Sun className="mx-auto w-5 h-5" /> : <Moon className="mx-auto w-5 h-5" />}
     </button>
   );
 }

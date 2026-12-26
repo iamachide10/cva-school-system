@@ -64,7 +64,7 @@ authRoutes.post("/login", async (req, res) => {
   if (user.account_status !== "active") {
     return res.status(403).json({ message: "Account not approved or suspended" });
   }
-  const token = jwt.sign({ id: user.id }, env.jwtSecret, { expiresIn: "8h" });
+  const token = jwt.sign({ id: user.id }, env.jwtSecret, { expiresIn: "30d" });
   res.json({ token, user: { id: user.id, fullName: user.full_name, role: user.role } });
 });
 

@@ -11,7 +11,15 @@ import MyClass from "./pages/teacher/MyClass";
 import Removals from "./pages/admin/Removals";
 import ForgotPassword from "./pages/ForgotPassword";
 import ReportCards from "./pages/admin/ReportCards";
+import { useSyncExternalStore } from "react";
+import FullScreenLoader from "./components/common/Loader";
+import { subscribe, isBusy } from "./services/api";
+
 const students = [{ id: 1, name: "Mensah Kofi" }, { id: 2, name: "Owusu Yaw" }];
+
+function GlobalLoader() {
+  return useSyncExternalStore(subscribe, isBusy) ? <FullScreenLoader /> : null;
+}
 
 export default function App() {
   return (

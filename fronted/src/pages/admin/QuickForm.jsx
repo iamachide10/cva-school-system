@@ -20,7 +20,7 @@ export default function QuickForm({ title, onSave, children }) {
 
   return (
     <form onSubmit={submit} className={`${card} space-y-4`}>
-      <h2 className="text-lg font-bold">{title}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold">{title}</h2>
       {children}
       <div className="flex items-center gap-3">
         <button className="rounded-xl bg-primary hover:bg-primary-dark text-white font-semibold px-6 py-2.5 active:scale-95">Save</button>

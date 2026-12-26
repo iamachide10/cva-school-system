@@ -10,7 +10,12 @@ const rows = async (sql, values) => (await pool.query(sql, values)).rows;
 
 adminRoutes.get("/setup", async (req, res) => {
   res.json({
-    years: await rows("SELECT id, name, status FROM academic_years ORDER BY start_date DESC"),
+        years: await rows(`SELECT id, name,
+      to_char(start_date, 'DD Mon YYYY') AS starts,
+      to_char(end_date, 'DD Mon YYYY') AS ends,
+      end_date - CURRENT_DATE AS days_left,
+      GREATEST(0, LEAST(100, (CURRENT_DATE - start_date) * 100 / (end_date - start_date))) AS percent
+      FROM academic_years WHERE status = 'active'`),
     terms: await rows(`SELECT t.id, t.name, t.status FROM academic_terms t
       JOIN academic_years y ON y.id = t.academic_year_id
       WHERE y.status = 'active' ORDER BY t.term_number`),

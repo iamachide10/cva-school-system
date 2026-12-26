@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate ,Navigate} from "react-router-dom";
 import { api } from "../services/api";
 import ThemeToggle from "../components/layout/ThemeToggle";
 
@@ -31,6 +31,10 @@ export default function AuthPage({ register }) {
     }
   }
 
+  const role = localStorage.getItem("role");
+if (localStorage.getItem("token") && role) {
+return <Navigate to={role === "admin" ? "/admin" : "/marks"} replace />;
+}
 
   return (
     <main className="min-h-screen grid place-items-center p-4">
