@@ -49,6 +49,11 @@ export default function RecordMarks() {
 
   return (
     <div className="space-y-4">
+        {list.length > 0 && (
+        <span className="inline-block rounded-full bg-primary text-white text-sm font-bold px-4 py-1.5">
+            {list[0].term}
+        </span>
+        )}
       {!sheet && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[...new Set(list.map((a) => a.subject))].map((subject) => (

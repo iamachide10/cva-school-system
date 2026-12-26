@@ -67,3 +67,51 @@ authRoutes.post("/login", async (req, res) => {
   const token = jwt.sign({ id: user.id }, env.jwtSecret, { expiresIn: "8h" });
   res.json({ token, user: { id: user.id, fullName: user.full_name, role: user.role } });
 });
+
+
+
+authRoutes.post("/forgot-password", async (req, res) => {
+  const phone = String(req.body?.phone ?? "").trim();
+  const newPassword = String(req.body?.newPassword ?? "");
+
+  // Validate phone number and password
+  if (!/^0\d{9}$/.test(phone) || newPassword.length < 8) {
+    return res.status(400).json({
+      message: "Enter a valid phone number and password of at least 8 characters."
+    });
+  }
+
+  try {
+    // Check whether the phone number is registered
+    const { rows } = await pool.query(
+      "SELECT id FROM users WHERE phone_number = $1",
+      [phone]
+    );
+
+    if (!rows.length) {
+      return res.status(404).json({
+        message: "No account found with this phone number."
+      });
+    }
+
+    // Hash the new password using the existing bcrypt method
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update the user's password
+    await pool.query(
+      "UPDATE users SET password_hash = $1 WHERE phone_number = $2",
+      [hashedPassword, phone]
+    );
+
+    return res.json({
+      message: "Password changed successfully. You can now sign in."
+    });
+
+  } catch (error) {
+    console.error("Forgot password error:", error);
+
+    return res.status(500).json({
+      message: "Something went wrong. Please try again."
+    });
+  }
+});

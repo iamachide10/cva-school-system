@@ -31,7 +31,11 @@ export default function Setup() {
 
   return (
     <div className="grid gap-5 md:grid-cols-2 items-start">
-      <QuickForm title="📅 New academic year" onSave={save("years")}>
+      <QuickForm title="📅 New academic year" onSave={async (values) => {
+        if (!window.confirm("Start a new year? Last year's marks will be permanently deleted."))
+            throw new Error("Cancelled");
+        await save("years")(values);
+        }}>
         <input name="name" placeholder="2026/2027" className={field} required />
         <div className="grid sm:grid-cols-2 gap-3 text-sm text-text-muted">
           <label>Starts<input name="startDate" type="date" className={field} required /></label>

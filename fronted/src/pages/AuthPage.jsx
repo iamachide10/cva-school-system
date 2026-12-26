@@ -44,8 +44,25 @@ export default function AuthPage({ register }) {
         <form key={register ? "r" : "l"} onSubmit={submit} className="space-y-4">
           {register && <input name="fullName" placeholder="Full name" className={input} required />}
           <input name="phone" placeholder="Phone (0XXXXXXXXX)" inputMode="tel" className={input} required />
-          <input name="password" type="password" placeholder="Password" minLength={8} className={input} required />
-          {register && (
+         <input
+            name="password"
+            type="password"
+            placeholder="Password"
+            minLength={8}
+            className={input}
+            required
+            />
+            {!register && (
+            <div className="text-right">
+                <Link
+                to="/forgot-password"
+                className="text-sm font-semibold text-primary hover:underline"
+                >
+                Forgot Password?
+                </Link>
+            </div>
+            )}
+                    {register && (
             <fieldset className="space-y-3">
             <legend className="font-semibold mb-2">I teach in</legend>
             <div className="grid grid-cols-2 gap-2">

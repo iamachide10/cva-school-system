@@ -9,8 +9,8 @@ import Students from "./pages/admin/Students";
 import RecordMarks from "./features/marks/pages/RecordMarks";
 import MyClass from "./pages/teacher/MyClass";
 import Removals from "./pages/admin/Removals";
-
-
+import ForgotPassword from "./pages/ForgotPassword";
+import ReportCards from "./pages/admin/ReportCards";
 const students = [{ id: 1, name: "Mensah Kofi" }, { id: 2, name: "Owusu Yaw" }];
 
 export default function App() {
@@ -22,6 +22,8 @@ export default function App() {
       <Route path="/my-class" element={<Layout role="teacher" title="My Class"><MyClass /></Layout>} />
       <Route path="/admin" element={<Layout role="admin" title="Approvals"><Approvals /><Removals /></Layout>} />
         <Route path="/login" element={<AuthPage />} />
+<Route path="/admin/reports" element={<Layout role="admin" title="Report Cards"><ReportCards /></Layout>} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/admin/teachers" element={<Layout role="admin" title="Teachers"><Teachers /></Layout>} />
         <Route path="/register" element={<AuthPage register />} />
         <Route path="/admin" element={<Layout role="admin" title="Pending teachers"><Approvals /></Layout>} />

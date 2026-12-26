@@ -22,17 +22,58 @@ adminRoutes.get("/setup", async (req, res) => {
 
 adminRoutes.post("/years", async (req, res) => {
   const { name, startDate, endDate } = req.body;
-  await pool.query(
-    `WITH old AS (UPDATE academic_years SET status = 'completed' WHERE status = 'active'),
-     y AS (INSERT INTO academic_years (name, start_date, end_date, status)
-           VALUES ($1, $2, $3, 'active') RETURNING id)
-     INSERT INTO academic_terms (academic_year_id, name, term_number)
-     SELECT y.id, 'Term ' || n, n FROM y, generate_series(1, 3) n`,
-    [name, startDate, endDate]
-  );
-  res.status(201).json({});
-});
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const old = (await client.query(
+      "SELECT id, name, end_date >= CURRENT_DATE AS running FROM academic_years WHERE status = 'active'"
+    )).rows[0];
+    if (old?.running) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: `${old.name} is still running` });
+    }
 
+    await client.query("UPDATE academic_terms SET status = 'closed' WHERE status = 'open'");
+    await client.query("UPDATE academic_years SET status = 'completed' WHERE status = 'active'");
+    const year = (await client.query(
+      `INSERT INTO academic_years (name, start_date, end_date, status)
+       VALUES ($1, $2, $3, 'active') RETURNING id`,
+      [name, startDate, endDate]
+    )).rows[0];
+    await client.query(
+      `INSERT INTO academic_terms (academic_year_id, name, term_number)
+       SELECT $1, 'Term ' || n, n FROM generate_series(1, 3) n`,
+      [year.id]
+    );
+
+    if (old) {
+      const ids = [year.id, old.id];
+      await client.query(
+        `INSERT INTO student_enrollments (student_id, class_id, academic_year_id)
+         SELECT e.student_id, e.class_id, $1 FROM student_enrollments e
+         JOIN students s ON s.id = e.student_id AND s.status = 'active'
+         WHERE e.academic_year_id = $2`, ids);
+      await client.query(
+        `INSERT INTO teacher_assignments (teacher_id, class_subject_id, academic_year_id, assigned_by)
+         SELECT teacher_id, class_subject_id, $1, assigned_by FROM teacher_assignments
+         WHERE academic_year_id = $2 AND status = 'active'`, ids);
+      await client.query(
+        `INSERT INTO class_teachers (class_id, academic_year_id, teacher_id)
+         SELECT class_id, $1, teacher_id FROM class_teachers WHERE academic_year_id = $2`, ids);
+
+      // DELETE old marks permanently
+      await client.query("DELETE FROM marks WHERE mark_sheet_id IN (SELECT id FROM mark_sheets WHERE academic_year_id = $1)", [old.id]);
+      await client.query("DELETE FROM mark_sheets WHERE academic_year_id = $1", [old.id]);
+    }
+    await client.query("COMMIT");
+    res.status(201).json({});
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+});
 adminRoutes.patch("/terms/:id/open", async (req, res) => {
   const client = await pool.connect();
   try {
