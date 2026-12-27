@@ -169,3 +169,100 @@ adminRoutes.patch("/removals/:id", async (req, res) => {
   );
   res.json({});
 });
+
+
+adminRoutes.get("/classes", async (req, res) => {
+  res.json(await rows("SELECT id, name, school_level FROM classes ORDER BY school_level DESC, name"));
+});
+
+adminRoutes.get("/classes", async (req, res) => {
+  res.json(await rows("SELECT id, name, school_level FROM classes ORDER BY school_level DESC, name"));
+});
+
+adminRoutes.post("/classes", async (req, res) => {
+  await pool.query(
+    `WITH c AS (INSERT INTO classes (name, school_level) VALUES ($1, $2) RETURNING id)
+     INSERT INTO class_subjects (class_id, subject_id)
+     SELECT DISTINCT c.id, cs.subject_id FROM c, class_subjects cs
+     JOIN classes old ON old.id = cs.class_id WHERE old.school_level = $2`,
+    [req.body.name?.trim() || null, req.body.level]
+  );
+  res.status(201).json({});
+});
+
+adminRoutes.patch("/classes/:id", async (req, res) => {
+  await pool.query("UPDATE classes SET name = $1 WHERE id = $2", [req.body.name?.trim() || null, req.params.id]);
+  res.json({});
+});
+
+adminRoutes.get("/teachers", async (req, res) => {
+  res.json(await rows(
+    `SELECT id, full_name, phone_number, account_status FROM users
+     WHERE role = 'teacher' AND account_status <> 'pending' AND phone_number <> '0000000000'
+     ORDER BY full_name`
+  ));
+});
+
+adminRoutes.patch("/teachers/:id", async (req, res) => {
+  const status = req.body.active ? "active" : "suspended";
+  await pool.query(
+    `WITH t AS (UPDATE users SET account_status = $1 WHERE id = $2 AND role = 'teacher' RETURNING id),
+     a AS (UPDATE teacher_assignments SET status = 'inactive'
+           WHERE $1 = 'suspended' AND teacher_id IN (SELECT id FROM t))
+     DELETE FROM class_teachers WHERE $1 = 'suspended' AND teacher_id IN (SELECT id FROM t)
+       AND academic_year_id IN (SELECT id FROM academic_years WHERE status = 'active')`,
+    [status, req.params.id]
+  );
+  res.json({});
+});
+adminRoutes.patch("/classes/:id", async (req, res) => {
+  await pool.query("UPDATE classes SET name = $1 WHERE id = $2", [req.body.name?.trim() || null, req.params.id]);
+  res.json({});
+});
+
+adminRoutes.get("/teachers", async (req, res) => {
+  res.json(await rows(
+    `SELECT id, full_name, phone_number, account_status FROM users
+     WHERE role = 'teacher' AND account_status <> 'pending' AND phone_number <> '0000000000'
+     ORDER BY full_name`
+  ));
+});
+
+
+adminRoutes.delete("/classes/:id", async (req, res) => {
+  const id = [req.params.id];
+  const used = await rows(
+    `SELECT 1 FROM student_enrollments e
+     JOIN students s ON s.id = e.student_id AND s.status = 'active'
+     JOIN academic_years y ON y.id = e.academic_year_id AND y.status = 'active'
+     WHERE e.class_id = $1
+     UNION ALL
+     SELECT 1 FROM mark_sheets m JOIN class_subjects cs ON cs.id = m.class_subject_id
+     WHERE cs.class_id = $1 LIMIT 1`, id
+  );
+  if (used.length) return res.status(409).json({ message: "This class has students or marks" });
+
+  const subjects = "(SELECT id FROM class_subjects WHERE class_id = $1)";
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const sql of [
+      `DELETE FROM assignment_requests WHERE class_subject_id IN ${subjects}`,
+      `DELETE FROM teacher_assignments WHERE class_subject_id IN ${subjects}`,
+      `DELETE FROM assessment_components WHERE assessment_scheme_id IN
+         (SELECT id FROM assessment_schemes WHERE class_subject_id IN ${subjects})`,
+      `DELETE FROM assessment_schemes WHERE class_subject_id IN ${subjects}`,
+      "DELETE FROM class_subjects WHERE class_id = $1",
+      "DELETE FROM class_teachers WHERE class_id = $1",
+      "DELETE FROM student_enrollments WHERE class_id = $1",
+      "DELETE FROM classes WHERE id = $1",
+    ]) await client.query(sql, id);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  res.json({});
+});

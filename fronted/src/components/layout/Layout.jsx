@@ -10,6 +10,7 @@ const tabsByRole = {
     ["/admin/students", "Students"],
     ["/admin/teachers", "Teachers"],
     ["/admin/reports", "Report Cards"],
+    ["/admin/classes", "Classes"]
   ],
   teacher: [["/my-class", "My Class"], ["/marks", "Marks"]],
 };
@@ -32,7 +33,7 @@ export default function Layout({ role, title, children }) {
   function logOut() {
     localStorage.removeItem("token");
     localStorage.removeItem("role");
-    navigate("/login");
+   navigate("/login", { replace: true });
   }
 
   return (
@@ -52,7 +53,7 @@ export default function Layout({ role, title, children }) {
         </div>
         <nav className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto">
           {tabs.map(([to, label]) => (
-            <NavLink key={to} to={to} end className={({ isActive }) =>
+            <NavLink replace  key={to} to={to} end className={({ isActive }) =>
               `px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 ${isActive
                 ? "border-primary text-primary"
                 : "border-transparent text-text-muted hover:text-text"}`}>

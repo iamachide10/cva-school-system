@@ -37,18 +37,17 @@ async function openSheet(a) {
     [scheme.id, Object.keys(maximums), Object.values(maximums)]
   );
   // If the subject changed teachers, the new teacher takes over the same sheet
-  let [sheet] = await rows(
-    `UPDATE mark_sheets SET teacher_assignment_id = $1
-     WHERE class_subject_id = $2 AND academic_term_id = $3 RETURNING id, status, assessment_scheme_id, review_note`,
-    [a.id, a.class_subject_id, a.term_id]
+  await pool.query(
+    `INSERT INTO mark_sheets (teacher_assignment_id, class_subject_id, academic_year_id, academic_term_id, assessment_scheme_id)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [a.id, a.class_subject_id, a.academic_year_id, a.term_id, scheme.id]
   );
-  if (!sheet) {
-    [sheet] = await rows(
-      `INSERT INTO mark_sheets (teacher_assignment_id, class_subject_id, academic_year_id, academic_term_id, assessment_scheme_id)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id, status, assessment_scheme_id, review_note`,
-      [a.id, a.class_subject_id, a.academic_year_id, a.term_id, scheme.id]
-    );
-  }
+  const [sheet] = await rows(
+    `SELECT id, status, assessment_scheme_id, review_note FROM mark_sheets
+     WHERE class_subject_id = $1 AND academic_term_id = $2`,
+    [a.class_subject_id, a.term_id]
+  );
+
   return sheet;
 }
 
@@ -107,8 +106,25 @@ marksRoutes.put("/:id", async (req, res) => {
      DO UPDATE SET score = EXCLUDED.score, entered_by = EXCLUDED.entered_by, updated_at = NOW()`,
     [sheet.id, sheet.assessment_scheme_id, req.user.id, ids, names, scores]
   );
-  if (submit) {
+   if (submit) {
+    const incomplete = await rows(
+      `SELECT s.full_name, $4::int - COUNT(m.score) AS missing
+       FROM student_enrollments e
+       JOIN students s ON s.id = e.student_id AND s.status = 'active'
+       LEFT JOIN marks m ON m.enrollment_id = e.id AND m.mark_sheet_id = $1
+       WHERE e.class_id = $2 AND e.academic_year_id = $3
+       GROUP BY e.id, s.id
+       HAVING COUNT(m.score) < $4::int
+       ORDER BY s.gender DESC, s.full_name`,
+      [sheet.id, req.assignment.class_id, req.assignment.academic_year_id, Object.keys(maximums).length]
+    );
+    if (incomplete.length) {
+      const empty = incomplete.reduce((total, r) => total + Number(r.missing), 0);
+      return res.json({
+        message: `Saved as draft, not submitted. ${empty} empty spaces for ${incomplete.length} students, starting with ${incomplete[0].full_name}.`,
+      });
+    }
     await pool.query("UPDATE mark_sheets SET status = 'submitted', submitted_at = NOW() WHERE id = $1", [sheet.id]);
   }
-  res.json({ message: submit ? "Submitted to admin" : "✓ Draft saved" });
+  res.json({ message: submit ? "Submitted to admin" : "Draft saved" });
 });

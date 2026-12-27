@@ -25,7 +25,7 @@ export default function AuthPage({ register }) {
       if (register) return setMessage(data.message);
       localStorage.setItem("token", data.token);
       localStorage.setItem("role", data.user.role);
-      navigate(data.user.role === "admin" ? "/admin" : "/marks");
+      navigate(data.user.role === "admin" ? "/admin" : "/marks", { replace: true });
     } catch (error) {
       setMessage(error.message);
     }
@@ -93,7 +93,7 @@ return <Navigate to={role === "admin" ? "/admin" : "/marks"} replace />;
             {register ? "Register" : "Sign In"}
           </button>
         </form>
-        <Link to={register ? "/login" : "/register"} className="block text-center text-sm font-semibold text-primary">
+        <Link replace to={register ? "/login" : "/register"} className="block text-center text-sm font-semibold text-primary">
           {register ? "Already approved? Sign in" : "Create an account"}
         </Link>
       </div>

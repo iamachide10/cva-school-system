@@ -14,7 +14,6 @@ export default function ForgotPassword() {
 
   async function submit(e) {
     e.preventDefault();
-
     const form = new FormData(e.target);
     const phone = form.get("phone");
     const password = form.get("password");
