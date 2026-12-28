@@ -266,3 +266,49 @@ adminRoutes.delete("/classes/:id", async (req, res) => {
   }
   res.json({});
 });
+
+
+async function removeSubjects(where, values, subjectId) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ids = (await client.query(`SELECT id FROM class_subjects WHERE ${where}`, values)).rows.map((r) => r.id);
+    const used = await client.query(
+      `SELECT 1 FROM marks m JOIN mark_sheets s ON s.id = m.mark_sheet_id
+       WHERE s.class_subject_id = ANY($1::bigint[]) AND m.score IS NOT NULL LIMIT 1`, [ids]
+    );
+    if (used.rowCount) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    for (const sql of [
+      "DELETE FROM marks WHERE mark_sheet_id IN (SELECT id FROM mark_sheets WHERE class_subject_id = ANY($1::bigint[]))",
+      "DELETE FROM mark_sheets WHERE class_subject_id = ANY($1::bigint[])",
+      "DELETE FROM assessment_components WHERE assessment_scheme_id IN (SELECT id FROM assessment_schemes WHERE class_subject_id = ANY($1::bigint[]))",
+      "DELETE FROM assessment_schemes WHERE class_subject_id = ANY($1::bigint[])",
+      "DELETE FROM assignment_requests WHERE class_subject_id = ANY($1::bigint[])",
+      "DELETE FROM teacher_assignments WHERE class_subject_id = ANY($1::bigint[])",
+      "DELETE FROM class_subjects WHERE id = ANY($1::bigint[])",
+    ]) await client.query(sql, [ids]);
+    if (subjectId) await client.query("DELETE FROM subjects WHERE id = $1", [subjectId]);
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const reply = (res, done) =>
+  done ? res.json({}) : res.status(409).json({ message: "Marks are already recorded for this subject" });
+
+adminRoutes.delete("/class-subjects", async (req, res) => {
+  const { classIds, subjectId } = req.body;
+  reply(res, await removeSubjects("class_id = ANY($1::bigint[]) AND subject_id = $2", [classIds, subjectId]));
+});
+
+adminRoutes.delete("/subjects/:id", async (req, res) => {
+  reply(res, await removeSubjects("subject_id = $1", [req.params.id], req.params.id));
+});

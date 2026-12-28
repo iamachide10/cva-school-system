@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../services/api";
 import QuickForm, { field } from "./QuickForm";
-import { CalendarDays, CalendarRange, BookOpen, School  ,Layers} from "lucide-react";
+import { CalendarDays, CalendarRange, BookOpen, School  ,Layers ,Trash2 ,X} from "lucide-react";
 
 const card = "bg-card border border-border rounded-2xl p-5 shadow-sm";
 
@@ -24,14 +24,22 @@ export default function Setup() {
         const subjects = data.subjects.filter((s) =>
           data.classSubjects.some((x) => x.class_id === c.id && x.subject_id === s.id));
         const key = subjects.map((s) => s.id).join();
-        result[key] ??= { classes: [], subjects };
+        result[key] ??= { classes: [], ids: [], subjects };
         result[key].classes.push(c.name);
+        result[key].ids.push(c.id);
         return result;
       }, {})
   );
 
     const current = data.years.find((y) => y.days_left >= 0);
     const openTerm = data.terms.find((t) => t.status === "open");
+    async function remove(question, path, body) {
+    if (!window.confirm(question)) return;
+    try {
+      await api(`/admin/${path}`, "DELETE", body);
+      await load();
+    } catch (e) { window.alert(e.message); }
+  }
   return (
   <div className="grid gap-5 md:grid-cols-2 items-start">
     {current ? (
@@ -112,8 +120,22 @@ export default function Setup() {
         ))}
       </div>
     </QuickForm>
-
+        <div className={`${card} md:col-span-2`}>
+  <h2 className="font-bold mb-3">All subjects</h2>
+  <div className="flex flex-wrap gap-2">
+    {data.subjects.map((s) => (
+      <span key={s.id} className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm">
+        {s.name}
+        <button aria-label={`Delete ${s.name}`} className="text-red-500"
+          onClick={() => remove(`Delete ${s.name} from the whole school?`, `subjects/${s.id}`)}>
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </span>
+    ))}
+  </div>
+</div>
     <div className="md:col-span-2 space-y-3">
+
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Layers className="w-5 h-5 text-primary" /> Classes and subjects
       </h2>
@@ -125,9 +147,15 @@ export default function Setup() {
           </div>
           <div className="flex flex-wrap gap-2">
             {g.subjects.map((s) => (
-              <span key={s.id} className="rounded-full bg-primary/10 text-primary text-sm font-semibold px-3 py-1">{s.name}</span>
-            ))}
-            {!g.subjects.length && <span className="text-sm text-text-muted">No subjects yet</span>}
+      <span key={s.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-sm font-semibold pl-3 pr-2 py-1">
+        {s.name}
+        <button aria-label={`Remove ${s.name}`}
+          onClick={() => remove(`Remove ${s.name} from ${g.classes.join(", ")}?`, "class-subjects", { classIds: g.ids, subjectId: s.id })}>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </span>
+    ))}
+    {!g.subjects.length && <span className="text-sm text-text-muted">No subjects yet</span>}
           </div>
         </div>
       ))}
