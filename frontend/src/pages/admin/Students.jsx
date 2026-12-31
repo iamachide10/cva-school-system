@@ -21,10 +21,11 @@ export default function Students() {
         <>
           <QuickForm title="Add students" onSave={async (v) => { await api("/admin/students", "POST", { ...v, classId }); await load(classId); }}>
             <textarea name="names" rows={6} placeholder="One full name per line" className={field} required />
-            <select name="gender" className={field}>
-              <option value="male">Boys</option>
-              <option value="female">Girls</option>
-            </select>
+           <select name="gender" defaultValue="" required className={field}>
+          <option value="" disabled>Choose gender</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
           </QuickForm>
           <div className="bg-card border border-border rounded-2xl p-4">
             <h2 className="font-bold mb-2">Number on roll: {students.length}</h2>

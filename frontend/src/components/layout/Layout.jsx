@@ -2,6 +2,8 @@ import { Navigate, NavLink, useNavigate } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import { useEffect, useState } from "react";
 import { api } from "../../services/api";
+import { hasPending, clearCache } from  "../../services/offline"
+
 
 const tabsByRole = {
   admin: [
@@ -31,6 +33,8 @@ export default function Layout({ role, title, children }) {
   if (localStorage.getItem("role") !== role) return <Navigate to="/login" replace />;
 
   function logOut() {
+    if (hasPending() && !window.confirm("Some marks haven't uploaded. They stay on this phone until you log in again. Log out?")) return;
+    clearCache();
     localStorage.removeItem("token");
     localStorage.removeItem("role");
    navigate("/login", { replace: true });

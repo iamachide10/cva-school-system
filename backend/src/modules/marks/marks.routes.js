@@ -81,11 +81,31 @@ marksRoutes.get("/:id", async (req, res) => {
 });
 
 marksRoutes.put("/:id", async (req, res) => {
-  const { marks = {}, submit } = req.body;
+    const { marks = {}, base = {}, submit, termId } = req.body;
+    if (termId !== req.assignment.term_id) {
+      return res.status(409).json({conflicts, message: "The term changed, or the app is outdated. Reopen it." });
+    }
   const sheet = await openSheet(req.assignment);
   if (!["draft", "returned"].includes(sheet.status)) {
-    return res.status(409).json({ message: "Already submitted" });
+    return res.status(409).json({conflicts , message: "Already submitted" });
   }
+    const conflicts = [];
+  const saved = await rows(
+    `SELECT m.enrollment_id, c.name, m.score FROM marks m
+     JOIN assessment_components c ON c.id = m.assessment_component_id
+     WHERE m.mark_sheet_id = $1`, [sheet.id]
+  );
+  const norm = (v) => (v === undefined || v === null || v === "" || v === "." ? "" : String(Number(v)));
+  for (const [student, row] of Object.entries(marks))
+    for (const [key, value] of Object.entries(row)) {
+      const now = norm(saved.find((m) => m.enrollment_id === student && m.name === key)?.score);
+      if (now !== norm(base[student]?.[key]) && now !== norm(value)) {
+        conflicts.push(`${student}|${key}`);
+        delete row[key];
+      }
+    }
+
+
   const allowed = new Set((await students(req.assignment)).map((s) => s.id));
   const ids = [], names = [], scores = [];
   for (const [id, row] of Object.entries(marks)) {

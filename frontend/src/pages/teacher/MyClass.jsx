@@ -44,10 +44,11 @@ export default function MyClass() {
             <h2 className="text-lg font-bold">{c.name} · {students.length} students</h2>
             <form onSubmit={(e) => add(e, c.id)} className="flex flex-wrap gap-2">
               <input name="name" placeholder="Full name" className={box} required />
-              <select name="gender" className={box}>
-                <option value="male">Boy</option>
-                <option value="female">Girl</option>
-              </select>
+              <select name="gender" defaultValue="" required className={box}>
+          <option value="" disabled>Choose gender</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+            </select>
               <button className="rounded-xl bg-primary text-white font-semibold px-5 py-2">Add</button>
             </form>
             {students.map((s, i) => (

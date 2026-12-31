@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../services/api";
 import { field, card } from "./QuickForm";
 
+
 const BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
 export default function ReportCards() {
@@ -11,6 +12,9 @@ export default function ReportCards() {
   const [progress, setProgress] = useState();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [termId, setTermId] = useState("");
+
+
   const fail = (e) => setMessage(e.message);
   useEffect(() => { api("/admin/setup").then(setSetup).catch(fail); }, []);
 
@@ -25,7 +29,7 @@ export default function ReportCards() {
     e.preventDefault();
     setBusy(true); setMessage("");
     try {
-      const { jobId, total } = await api("/reports/jobs", "POST", { classId, termId: openTerm.id });
+      const { jobId, total } = await api("/reports/jobs", "POST", { classId, termId});
       let job = { completed: 0, total, status: "working" };
       while (job.status === "working") {
         setProgress(job);
@@ -56,7 +60,8 @@ export default function ReportCards() {
         <option value="">Choose a class</option>
         {setup.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-      <select key={openTerm?.id} defaultValue={openTerm?.id} disabled={busy} className={field}>
+     <select value={termId} onChange={(e) => setTermId(e.target.value)} disabled={busy} className={field} required>
+  <option value="" disabled>Choose term</option>
         {setup.terms.map((t) => (
           <option key={t.id} value={t.id} disabled={t.status !== "open"}>
             {t.name}{t.status !== "open" && ` (${t.status === "closed" ? "closed" : "not opened"})`}
@@ -72,7 +77,7 @@ export default function ReportCards() {
           <p className="text-sm text-text-muted">{progress.completed} of {progress.total} report cards · {percent}%</p>
         </div>
       )}
-      <button disabled={busy || !openTerm || !count} className="w-full rounded-xl bg-primary text-white font-semibold py-3 disabled:opacity-50">
+      <button disabled={busy || !termId || !count} className="w-full rounded-xl bg-primary text-white font-semibold py-3 disabled:opacity-50">
         {busy ? "Generating…" : "Download report cards"}
       </button>
       {message && <p role="status" className="text-sm">{message}</p>}

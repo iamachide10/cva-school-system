@@ -28,7 +28,8 @@ export default function Classes() {
     <div className="grid gap-5 md:grid-cols-2 items-start">
       <QuickForm title="Add class" onSave={async (v) => { await api("/admin/classes", "POST", v); await load(); }}>
         <input name="name" placeholder="Class name" className={field} required />
-        <select name="level" className={field}>
+       <select name="level" defaultValue="" required className={field}>
+  <   option value="" disabled>Choose level</option>
           <option value="primary">Primary</option>
           <option value="jhs">JHS</option>
         </select>

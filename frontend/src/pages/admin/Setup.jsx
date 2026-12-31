@@ -105,7 +105,8 @@ export default function Setup() {
         await save("class-subjects")({ level, subjectIds: Object.keys(ticked) });
       }}
     >
-      <select name="level" className={field}>
+     <select name="level" defaultValue="" required className={field}>
+        <option value="" disabled>Choose level</option>
         <option value="primary">All Primary classes</option>
         <option value="jhs">All JHS classes</option>
       </select>
