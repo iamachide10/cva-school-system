@@ -11,7 +11,7 @@ const rows = async (sql, values) => (await pool.query(sql, values)).rows;
 
 const assignments = (teacherId) => rows(
   `SELECT t.id, t.class_subject_id, t.academic_year_id, cs.class_id,
-     c.name AS class, s.name AS subject, term.id AS term_id, term.name AS term
+    c.name AS class, s.name AS subject, term.id AS term_id, term.name AS term, y.name AS year
    FROM teacher_assignments t
    JOIN class_subjects cs ON cs.id = t.class_subject_id
    JOIN classes c ON c.id = cs.class_id
@@ -81,42 +81,40 @@ marksRoutes.get("/:id", async (req, res) => {
 });
 
 marksRoutes.put("/:id", async (req, res) => {
-    const { marks = {}, base = {}, submit, termId } = req.body;
-    if (termId !== req.assignment.term_id) {
-      return res.status(409).json({conflicts, message: "The term changed, or the app is outdated. Reopen it." });
-    }
+  const { marks = {}, base = {}, submit, termId } = req.body;
+  if (termId !== req.assignment.term_id) {
+    return res.status(409).json({ message: "The term changed, or the app is outdated. Reopen it." });
+  }
   const sheet = await openSheet(req.assignment);
   if (!["draft", "returned"].includes(sheet.status)) {
-    return res.status(409).json({conflicts , message: "Already submitted" });
+    return res.status(409).json({ message: "Already submitted" });
   }
-    const conflicts = [];
+
+  const conflicts = [];
   const saved = await rows(
     `SELECT m.enrollment_id, c.name, m.score FROM marks m
      JOIN assessment_components c ON c.id = m.assessment_component_id
      WHERE m.mark_sheet_id = $1`, [sheet.id]
   );
   const norm = (v) => (v === undefined || v === null || v === "" || v === "." ? "" : String(Number(v)));
-  for (const [student, row] of Object.entries(marks))
+  const allowed = new Set((await students(req.assignment)).map((s) => s.id));
+  const ids = [], names = [], scores = [];
+
+  for (const [student, row] of Object.entries(marks)) {
     for (const [key, value] of Object.entries(row)) {
       const now = norm(saved.find((m) => m.enrollment_id === student && m.name === key)?.score);
       if (now !== norm(base[student]?.[key]) && now !== norm(value)) {
         conflicts.push(`${student}|${key}`);
-        delete row[key];
+        continue;
       }
-    }
-
-
-  const allowed = new Set((await students(req.assignment)).map((s) => s.id));
-  const ids = [], names = [], scores = [];
-  for (const [id, row] of Object.entries(marks)) {
-    for (const [name, value] of Object.entries(row)) {
-      const score = value === "" || value === "." ? null : Number(value);
-      if (!allowed.has(id) || !(name in maximums) || (score !== null && !(score >= 0 && score <= maximums[name]))) {
+      const score = norm(value) === "" ? null : Number(value);
+      if (!allowed.has(student) || !(key in maximums) || (score !== null && !(score >= 0 && score <= maximums[key]))) {
         return res.status(400).json({ message: "A mark is invalid" });
       }
-      ids.push(id); names.push(name); scores.push(score);
+      ids.push(student); names.push(key); scores.push(score);
     }
   }
+
   await pool.query(
     `INSERT INTO marks (mark_sheet_id, assessment_scheme_id, enrollment_id, assessment_component_id, score, entered_by)
      SELECT $1, $2, x.e, c.id, x.score, $3
@@ -126,25 +124,23 @@ marksRoutes.put("/:id", async (req, res) => {
      DO UPDATE SET score = EXCLUDED.score, entered_by = EXCLUDED.entered_by, updated_at = NOW()`,
     [sheet.id, sheet.assessment_scheme_id, req.user.id, ids, names, scores]
   );
-   if (submit) {
+
+  if (submit) {
     const incomplete = await rows(
       `SELECT s.full_name, $4::int - COUNT(m.score) AS missing
        FROM student_enrollments e
        JOIN students s ON s.id = e.student_id AND s.status = 'active'
        LEFT JOIN marks m ON m.enrollment_id = e.id AND m.mark_sheet_id = $1
        WHERE e.class_id = $2 AND e.academic_year_id = $3
-       GROUP BY e.id, s.id
-       HAVING COUNT(m.score) < $4::int
+       GROUP BY e.id, s.id HAVING COUNT(m.score) < $4::int
        ORDER BY s.gender DESC, s.full_name`,
       [sheet.id, req.assignment.class_id, req.assignment.academic_year_id, Object.keys(maximums).length]
     );
     if (incomplete.length) {
       const empty = incomplete.reduce((total, r) => total + Number(r.missing), 0);
-      return res.json({
-        message: `Saved as draft, not submitted. ${empty} empty spaces for ${incomplete.length} students, starting with ${incomplete[0].full_name}.`,
-      });
+      return res.json({ conflicts, message: `Saved, not submitted. ${empty} empty spaces, starting with ${incomplete[0].full_name}.` });
     }
     await pool.query("UPDATE mark_sheets SET status = 'submitted', submitted_at = NOW() WHERE id = $1", [sheet.id]);
   }
-  res.json({ message: submit ? "Submitted to admin" : "Draft saved" });
+  res.json({ conflicts, message: submit ? "Submitted to admin" : "Saved" });
 });
