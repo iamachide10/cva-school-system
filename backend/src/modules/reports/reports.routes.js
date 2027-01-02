@@ -16,6 +16,22 @@ reportRoutes.post("/jobs", async (req, res) => {
    const { classId, termId } = req.body;
     const term = await pool.query("SELECT 1 FROM academic_terms WHERE id = $1 AND status = 'open'", [termId]);
     if (!term.rowCount) return res.status(400).json({ message: "Choose the open term" });
+
+      const missing = await pool.query(
+      `SELECT s.name FROM class_subjects cs
+      JOIN subjects s ON s.id = cs.subject_id
+      WHERE cs.class_id = $1 AND NOT EXISTS (
+        SELECT 1 FROM mark_sheets m
+        WHERE m.class_subject_id = cs.id AND m.academic_term_id = $2
+          AND m.status IN ('submitted', 'approved'))
+      ORDER BY s.name`,
+      [classId, termId]
+    );
+    if (missing.rowCount) {
+      return res.status(400).json({
+        message: `Not submitted yet: ${missing.rows.map((r) => r.name).join(", ")}`,
+      });
+    }
     const { rows } = await pool.query(
     `SELECT e.id, s.full_name AS name, c.name AS class, t.name AS term, sub.name AS subject,
        ROUND(SUM(m.score / comp.maximum_score * comp.weight_percentage), 1) AS score

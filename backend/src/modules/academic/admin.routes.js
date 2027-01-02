@@ -19,11 +19,51 @@ adminRoutes.get("/setup", async (req, res) => {
     terms: await rows(`SELECT t.id, t.name, t.status FROM academic_terms t
       JOIN academic_years y ON y.id = t.academic_year_id
       WHERE y.status = 'active' ORDER BY t.term_number`),
-    classes: await rows("SELECT id, name FROM classes ORDER BY school_level DESC, name"),
+    classes: await rows("SELECT id, name FROM classes ORDER BY array_position(ARRAY['kg','primary','jhs']::text[], school_level::text), name"),
     subjects: await rows("SELECT id, name FROM subjects ORDER BY name"),
     classSubjects: await rows("SELECT class_id, subject_id FROM class_subjects"),
   });
 });
+
+// null = completes school, undefined = name not understood
+function nextClass(name) {
+  const match = name.match(/^(primary|jhs|form|basic)(\s*)(\d+)(.*)$/i);
+  if (!match) return undefined;
+  const [, word, space, number, stream] = match;
+  const type = word.toLowerCase(), n = Number(number);
+  if (type === "primary" && n === 6) return `JHS${space}1${stream}`;
+  if (((type === "jhs" || type === "form") && n === 3) || (type === "basic" && n === 9)) return null;
+  return `${word}${space}${n + 1}${stream}`;
+}
+
+async function promote(client, oldId, newId) {
+  const classes = (await client.query(
+    `SELECT DISTINCT c.id, c.name FROM student_enrollments e JOIN classes c ON c.id = e.class_id
+     WHERE e.academic_year_id = $1`, [oldId])).rows;
+  const active = `FROM student_enrollments e JOIN students s ON s.id = e.student_id AND s.status = 'active'
+     WHERE e.academic_year_id = $1 AND e.class_id = $2`;
+
+  for (const c of classes) {
+    const name = nextClass(c.name);
+    if (name === null) {
+      await client.query(`UPDATE students SET status = 'inactive' WHERE id IN (SELECT e.student_id ${active})`, [oldId, c.id]);
+      continue;
+    }
+    const level = /^(jhs|form)|^basic\s*[789]/i.test(name) ? "jhs" : "primary";
+    const created = await client.query(
+      "INSERT INTO classes (name, school_level) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING RETURNING id", [name, level]);
+    if (created.rowCount) {
+      await client.query(
+        `INSERT INTO class_subjects (class_id, subject_id)
+         SELECT DISTINCT $1::bigint, cs.subject_id FROM class_subjects cs
+         JOIN classes k ON k.id = cs.class_id WHERE k.school_level = $2`, [created.rows[0].id, level]);
+    }
+    const target = (await client.query("SELECT id FROM classes WHERE name = $1", [name])).rows[0].id;
+    await client.query(
+      `INSERT INTO student_enrollments (student_id, class_id, academic_year_id)
+       SELECT e.student_id, $3, $4 ${active}`, [oldId, c.id, target, newId]);
+  }
+}
 
 adminRoutes.post("/years", async (req, res) => {
   const { name, startDate, endDate } = req.body;
@@ -51,13 +91,11 @@ adminRoutes.post("/years", async (req, res) => {
       [year.id]
     );
 
-    if (old) {
+       if (old) {
+      // Move students to their next class
+      await promote(client, old.id, year.id);
+
       const ids = [year.id, old.id];
-      await client.query(
-        `INSERT INTO student_enrollments (student_id, class_id, academic_year_id)
-         SELECT e.student_id, e.class_id, $1 FROM student_enrollments e
-         JOIN students s ON s.id = e.student_id AND s.status = 'active'
-         WHERE e.academic_year_id = $2`, ids);
       await client.query(
         `INSERT INTO teacher_assignments (teacher_id, class_subject_id, academic_year_id, assigned_by)
          SELECT teacher_id, class_subject_id, $1, assigned_by FROM teacher_assignments
@@ -70,6 +108,7 @@ adminRoutes.post("/years", async (req, res) => {
       await client.query("DELETE FROM marks WHERE mark_sheet_id IN (SELECT id FROM mark_sheets WHERE academic_year_id = $1)", [old.id]);
       await client.query("DELETE FROM mark_sheets WHERE academic_year_id = $1", [old.id]);
     }
+
     await client.query("COMMIT");
     res.status(201).json({});
   } catch (error) {
@@ -172,23 +211,28 @@ adminRoutes.patch("/removals/:id", async (req, res) => {
 
 
 adminRoutes.get("/classes", async (req, res) => {
-  res.json(await rows("SELECT id, name, school_level FROM classes ORDER BY school_level DESC, name"));
-});
-
-adminRoutes.get("/classes", async (req, res) => {
-  res.json(await rows("SELECT id, name, school_level FROM classes ORDER BY school_level DESC, name"));
+  res.json(await rows("SELECT id, name, school_level FROM classes ORDER BY array_position(ARRAY['kg','primary','jhs']::text[], school_level::text), name"));
 });
 
 adminRoutes.post("/classes", async (req, res) => {
+  const { level, stream } = req.body;
+  const number = Number(req.body.number);
+  const label = { kg: "KG", primary: "Primary", jhs: "JHS" }[level];
+  const max = { kg: 2, primary: 6, jhs: 3 }[level];
+  if (!label || !(number >= 1 && number <= max) || !["none", "A", "B", "C", "D"].includes(stream)) {
+    return res.status(400).json({ message: "Choose level, number and stream" });
+  }
+  const name = `${label} ${number}${stream === "none" ? "" : stream}`;
   await pool.query(
     `WITH c AS (INSERT INTO classes (name, school_level) VALUES ($1, $2) RETURNING id)
      INSERT INTO class_subjects (class_id, subject_id)
      SELECT DISTINCT c.id, cs.subject_id FROM c, class_subjects cs
      JOIN classes old ON old.id = cs.class_id WHERE old.school_level = $2`,
-    [req.body.name?.trim() || null, req.body.level]
+    [name, level]
   );
   res.status(201).json({});
 });
+
 
 adminRoutes.patch("/classes/:id", async (req, res) => {
   await pool.query("UPDATE classes SET name = $1 WHERE id = $2", [req.body.name?.trim() || null, req.params.id]);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate ,Navigate} from "react-router-dom";
 import { api } from "../services/api";
 import ThemeToggle from "../components/layout/ThemeToggle";
+import PasswordInput from "../components/common/PasswordInput";
 
 const input = "w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-primary";
 
@@ -48,14 +49,7 @@ return <Navigate to={role === "admin" ? "/admin" : "/marks"} replace />;
         <form key={register ? "r" : "l"} onSubmit={submit} className="space-y-4">
           {register && <input name="fullName" placeholder="Full name" className={input} required />}
           <input name="phone" placeholder="Phone (0XXXXXXXXX)" inputMode="tel" className={input} required />
-         <input
-            name="password"
-            type="password"
-            placeholder="Password"
-            minLength={8}
-            className={input}
-            required
-            />
+         <PasswordInput key={register ? "new" : "current"} name="password" placeholder="Password" minLength={4} className={input} required />
             {!register && (
             <div className="text-right">
                 <Link

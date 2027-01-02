@@ -5,6 +5,8 @@ import QuickForm, { field, card } from "./QuickForm";
 
 export default function Classes() {
   const [list, setList] = useState([]);
+  const [level, setLevel] = useState("");
+
   const load = async () => setList(await api("/admin/classes"));
   useEffect(() => { load(); }, []);
 
@@ -26,14 +28,25 @@ export default function Classes() {
   }  
   return (
     <div className="grid gap-5 md:grid-cols-2 items-start">
-      <QuickForm title="Add class" onSave={async (v) => { await api("/admin/classes", "POST", v); await load(); }}>
-        <input name="name" placeholder="Class name" className={field} required />
-       <select name="level" defaultValue="" required className={field}>
-  <   option value="" disabled>Choose level</option>
-          <option value="primary">Primary</option>
-          <option value="jhs">JHS</option>
-        </select>
-      </QuickForm>
+     <QuickForm title="Add class" onSave={async (v) => { await api("/admin/classes", "POST", v); setLevel(""); await load(); }}>
+  <select name="level" value={level} onChange={(e) => setLevel(e.target.value)} required className={field}>
+    <option value="" disabled>Choose level</option>
+    <option value="kg">KG</option>
+    <option value="primary">Primary</option>
+    <option value="jhs">JHS</option>
+  </select>
+  <select key={level} name="number" defaultValue="" required disabled={!level} className={field}>
+    <option value="" disabled>Choose number</option>
+    {Array.from({ length: { kg: 2, primary: 6, jhs: 3 }[level] ?? 0 }, (_, i) => (
+      <option key={i} value={i + 1}>{i + 1}</option>
+    ))}
+  </select>
+  <select name="stream" defaultValue="" required className={field}>
+    <option value="" disabled>Choose stream</option>
+    <option value="none">No stream</option>
+    {["A", "B" ].map((s) => <option key={s} value={s}>{s}</option>)}
+  </select>
+</QuickForm>
 
       <div className={card}>
         {list.map((c) => (

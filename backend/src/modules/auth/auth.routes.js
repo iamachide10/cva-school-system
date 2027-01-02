@@ -18,7 +18,7 @@ authRoutes.post("/register", async (req, res) => {
   const phone = String(req.body?.phone ?? "").trim();
  const { fullName, password, level, subjectIds = [] } = req.body ?? {};
 
-  if (!fullName?.trim() || !/^0\d{9}$/.test(phone) || !(password?.length >= 8) || !["primary", "jhs"].includes(level) || !subjectIds.length
+  if (!fullName?.trim() || !/^0\d{9}$/.test(phone) || !(password?.length >= 4) || !["primary", "jhs"].includes(level) || !subjectIds.length
 ) {
     return res.status(400).json({ message: "Enter your name, 10-digit phone, 8+ character password and subjects" });
   }
@@ -75,7 +75,7 @@ authRoutes.post("/forgot-password", async (req, res) => {
   const newPassword = String(req.body?.newPassword ?? "");
 
   // Validate phone number and password
-  if (!/^0\d{9}$/.test(phone) || newPassword.length < 8) {
+  if (!/^0\d{9}$/.test(phone) || newPassword.length < 4) {
     return res.status(400).json({
       message: "Enter a valid phone number and password of at least 8 characters."
     });

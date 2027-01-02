@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import ThemeToggle from "../components/layout/ThemeToggle";
+import PasswordInput from "../components/common/PasswordInput";
+
 
 const input =
   "w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-primary";
@@ -24,8 +26,8 @@ export default function ForgotPassword() {
       return;
     }
 
-    if (password.length < 8) {
-      setMessage("Password must contain at least 8 characters.");
+    if (password.length < 4) {
+      setMessage("Password must contain at least 4 characters.");
       return;
     }
 
@@ -89,23 +91,11 @@ export default function ForgotPassword() {
             required
           />
 
-          <input
-            name="password"
-            type="password"
-            placeholder="New password"
-            minLength={8}
-            className={input}
-            required
-          />
+            <PasswordInput name="password" placeholder="New password"
+      minLength={4} className={input} required />
 
-          <input
-            name="confirmPassword"
-            type="password"
-            placeholder="Confirm new password"
-            minLength={8}
-            className={input}
-            required
-          />
+              <PasswordInput name="confirmPassword" placeholder="Confirm new password"
+      minLength={4} className={input} required />
 
           {message && (
             <p role="status" className="text-sm text-text-secondary">

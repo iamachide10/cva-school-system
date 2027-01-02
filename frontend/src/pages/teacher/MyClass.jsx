@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../services/api";
+import { Pencil, Trash2 } from "lucide-react";
 
 const box = "rounded-xl border border-border bg-background px-4 py-2";
 
@@ -54,12 +55,20 @@ export default function MyClass() {
             {students.map((s, i) => (
               <div key={s.id} className="flex justify-between gap-2 border-t border-border pt-2">
                 <span>{i + 1}. {s.full_name}</span>
-                <span className="flex gap-3 text-sm font-semibold shrink-0">
-                  <button onClick={() => edit(s)} className="text-primary">Edit</button>
-                  {s.pending
-                    ? <span className="text-text-muted">Awaiting approval</span>
-                    : <button onClick={() => remove(s)} className="text-red-500">Remove</button>}
-                </span>
+                          <div className="flex items-center gap-2 shrink-0">
+              <button onClick={() => edit(s)} aria-label={`Edit ${s.full_name}`} title="Edit"
+                className="grid place-items-center w-9 h-9 rounded-lg border border-border text-text-muted hover:text-primary hover:border-primary">
+                <Pencil className="w-4 h-4" />
+              </button>
+              {s.pending ? (
+                <span className="text-xs text-text-muted">Awaiting approval</span>
+              ) : (
+                <button onClick={() => remove(s)} aria-label={`Remove ${s.full_name}`} title="Remove"
+                  className="grid place-items-center w-9 h-9 rounded-lg border border-border text-text-muted hover:text-red-500 hover:border-red-500">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
               </div>
             ))}
           </section>
